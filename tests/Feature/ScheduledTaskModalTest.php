@@ -9,6 +9,7 @@ use App\Models\InstanceSettings;
 use App\Models\Project;
 use App\Models\ScheduledTask;
 use App\Models\Server;
+use App\Models\Service;
 use App\Models\StandaloneDocker;
 use App\Models\Team;
 use App\Models\User;
@@ -119,4 +120,69 @@ test('the run in a shell setting is saved when a task is added and edited', func
         ->call('submit')
         ->assertHasNoErrors();
     expect($this->task->refresh()->use_shell)->toBeFalse();
+});
+
+describe('adding tasks to a service', function () {
+    beforeEach(function () {
+        $this->service = Service::factory()->create([
+            'environment_id' => $this->application->environment_id,
+            'server_id' => $this->application->destination->server_id,
+            'destination_id' => $this->application->destination_id,
+            'destination_type' => $this->application->destination_type,
+        ]);
+        $this->form = Livewire::test(Add::class, [
+            'id' => (string) $this->service->id,
+            'type' => 'service',
+            'containerNames' => collect(['web', 'worker']),
+        ]);
+    });
+
+    test('a second task can be added without reloading the page', function () {
+        foreach (['first', 'second'] as $name) {
+            $this->form
+                ->set('name', $name)
+                ->set('command', 'echo hello')
+                ->set('frequency', 'daily')
+                ->call('submit');
+        }
+
+        expect($this->service->scheduled_tasks()->pluck('container', 'name')->all())
+            ->toEqualCanonicalizing(['first' => 'web', 'second' => 'web']);
+    });
+
+    test('a task without a container uses the first container', function () {
+        $this->form
+            ->set('name', 'cleanup')
+            ->set('command', 'echo hello')
+            ->set('frequency', 'daily')
+            ->set('container', '')
+            ->call('submit');
+
+        expect($this->service->scheduled_tasks()->sole()->container)->toBe('web');
+    });
+
+    test('a failed save keeps the input so it can be corrected and saved', function () {
+        ScheduledTask::creating(function (ScheduledTask $task) {
+            throw_if(strlen($task->command) > 255, new RuntimeException('Value too long.'));
+        });
+
+        $this->form
+            ->set('name', 'cleanup')
+            ->set('command', str_repeat('a', 256))
+            ->set('frequency', 'daily')
+            ->set('container', 'worker')
+            ->call('submit')
+            ->assertDispatched('error');
+        expect($this->service->scheduled_tasks()->count())->toBe(0);
+
+        $this->form->set('command', 'echo hello')->call('submit');
+
+        $task = $this->service->scheduled_tasks()->sole();
+        expect($task->only(['name', 'command', 'frequency', 'container']))->toBe([
+            'name' => 'cleanup',
+            'command' => 'echo hello',
+            'frequency' => 'daily',
+            'container' => 'worker',
+        ]);
+    });
 });

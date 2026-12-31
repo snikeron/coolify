@@ -101,53 +101,49 @@ class Add extends Component
             }
             if (empty($this->container) || $this->container === 'null') {
                 if ($this->type === 'service') {
-                    $this->container = $this->subServiceName;
+                    $this->container = $this->containerNames->first();
                 }
             }
             $this->saveScheduledTask();
             $this->clear();
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return handleError($e, $this);
         }
     }
 
     private function saveScheduledTask(): void
     {
-        try {
-            $task = new ScheduledTask;
-            $task->name = $this->name;
-            $task->command = $this->command;
-            $task->frequency = $this->frequency;
-            $task->container = $this->container;
-            $task->timeout = $this->timeout;
-            $task->use_shell = $this->useShell;
-            $task->team_id = $this->resource->team()->id;
+        $task = new ScheduledTask;
+        $task->name = $this->name;
+        $task->command = $this->command;
+        $task->frequency = $this->frequency;
+        $task->container = $this->container;
+        $task->timeout = $this->timeout;
+        $task->use_shell = $this->useShell;
+        $task->team_id = $this->resource->team()->id;
 
-            switch ($this->type) {
-                case 'application':
-                    $task->application_id = $this->id;
-                    break;
-                case 'standalone-postgresql':
-                    $task->standalone_postgresql_id = $this->id;
-                    break;
-                case 'service':
-                    $task->service_id = $this->id;
-                    break;
-            }
-            $task->save();
-            auditLog('ui.scheduled_task.created', [
-                'team_id' => $task->team_id,
-                'scheduled_task_uuid' => $task->uuid,
-                'scheduled_task_name' => $task->name,
-                'resource_type' => $this->type,
-                'resource_uuid' => $this->resource->uuid,
-                'resource_name' => $this->resource->name,
-            ]);
-            $this->dispatch('refreshTasks');
-            $this->dispatch('success', 'Scheduled task added.');
-        } catch (\Throwable $e) {
-            handleError($e, $this);
+        switch ($this->type) {
+            case 'application':
+                $task->application_id = $this->id;
+                break;
+            case 'standalone-postgresql':
+                $task->standalone_postgresql_id = $this->id;
+                break;
+            case 'service':
+                $task->service_id = $this->id;
+                break;
         }
+        $task->save();
+        auditLog('ui.scheduled_task.created', [
+            'team_id' => $task->team_id,
+            'scheduled_task_uuid' => $task->uuid,
+            'scheduled_task_name' => $task->name,
+            'resource_type' => $this->type,
+            'resource_uuid' => $this->resource->uuid,
+            'resource_name' => $this->resource->name,
+        ]);
+        $this->dispatch('refreshTasks');
+        $this->dispatch('success', 'Scheduled task added.');
     }
 
     public function clear()
@@ -155,7 +151,7 @@ class Add extends Component
         $this->name = '';
         $this->command = '';
         $this->frequency = '';
-        $this->container = '';
+        $this->container = $this->containerNames->first() ?? '';
         $this->timeout = 300;
         $this->useShell = true;
     }
