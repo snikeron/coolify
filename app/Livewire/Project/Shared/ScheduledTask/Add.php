@@ -88,7 +88,7 @@ class Add extends Component
         }
     }
 
-    public function submit()
+    public function submit(): void
     {
         try {
             $this->authorize('update', $this->resource);
@@ -99,15 +99,13 @@ class Add extends Component
 
                 return;
             }
-            if (empty($this->container) || $this->container === 'null') {
-                if ($this->type === 'service') {
-                    $this->container = $this->containerNames->first();
-                }
+            if ($this->type === 'service' && (empty($this->container) || $this->container === 'null')) {
+                $this->container = $this->containerNames->first();
             }
             $this->saveScheduledTask();
             $this->clear();
         } catch (\Throwable $e) {
-            return handleError($e, $this);
+            handleError($e, $this);
         }
     }
 
@@ -146,7 +144,7 @@ class Add extends Component
         $this->dispatch('success', 'Scheduled task added.');
     }
 
-    public function clear()
+    public function clear(): void
     {
         $this->name = '';
         $this->command = '';

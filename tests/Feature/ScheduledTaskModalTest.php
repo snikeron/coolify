@@ -162,6 +162,7 @@ describe('adding tasks to a service', function () {
     });
 
     test('a failed save keeps the input so it can be corrected and saved', function () {
+        // The test database does not enforce the column length, so fail the save as PostgreSQL would.
         ScheduledTask::creating(function (ScheduledTask $task) {
             throw_if(strlen($task->command) > 255, new RuntimeException('Value too long.'));
         });
