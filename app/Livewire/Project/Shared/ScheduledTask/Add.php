@@ -99,8 +99,10 @@ class Add extends Component
 
                 return;
             }
-            if ($this->type === 'service' && (empty($this->container) || $this->container === 'null')) {
-                $this->container = $this->containerNames->first();
+            if (empty($this->container) || $this->container === 'null') {
+                if ($this->type === 'service') {
+                    $this->container = $this->containerNames->first();
+                }
             }
             $this->saveScheduledTask();
             $this->clear();
